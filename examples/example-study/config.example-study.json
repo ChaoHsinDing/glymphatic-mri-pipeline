@@ -1,0 +1,49 @@
+{
+  "bids_dir": "/path/to/study/BIDS/example-study",
+  "stroke_mask_dir": "/path/to/study/no_stroke_masks",
+  "atlas_mni": "/path/to/DiffusionToolbox/PVSMapping/lib/Atlas_MNI152/Atlas_182_MNI152/ArterialAtlas_level2.nii",
+  "atlas_labels_file": "/path/to/DiffusionToolbox/PVSMapping/lib/Atlas_MNI152/ArterialAtlasLables.txt",
+  "cores_total": 8,
+  "max_parallel_subjects": 2,
+  "preprocess": {
+    "cuda": false,
+    "slice_to_volume": false,
+    "bzero_threshold": 10,
+    "resize_voxel": 0
+  },
+  "analyze_t1": {
+    "pvs": {"enabled": true, "threshold": 2.3, "exclude_cerebellum": true}
+  },
+  "analyze_dwi": {
+    "fwe": {"enabled": true},
+    "tti": {"enabled": false},
+    "alps": {"enabled": true}
+  },
+  "exclude_subjects": [],
+  "study": {
+    "results_dir": "/path/to/study",
+    "bids_root": "/path/to/study/BIDS",
+    "skip_prefixes": [],
+    "dcm2niix": null,
+    "fslmerge": null,
+    "cohorts": [
+      {
+        "name": "example-study",
+        "source": "/path/to/raw_dicom/example-study",
+        "sub_prefix": "sub-",
+        "session": "ses-01",
+        "timepoints": null
+      },
+      {
+        "name": "cohort-longitudinal",
+        "source": "/path/to/raw_dicom/cohort-longitudinal",
+        "sub_prefix": "sub-L",
+        "timepoints": {
+          "baseline": "ses-baseline",
+          "followup-year1": "ses-yr1",
+          "followup-year3": "ses-yr3"
+        }
+      }
+    ]
+  }
+}

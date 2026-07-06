@@ -1,0 +1,51 @@
+{
+  "bids_dir": "/path/to/bids/dataset",
+  "dicom_dir": "/path/to/dicoms",
+
+  "cores_total": 40,
+  "max_parallel_subjects": 4,
+
+  "convert": {
+    "patterns": {
+      "t1": "T1*",
+      "dwi": "DTI*"
+    },
+    "skip_patterns": ["*TRACEW*"]
+  },
+
+  "preprocess": {
+    "cuda": true,
+    "slice_to_volume": false,
+    "bzero_threshold": 10,
+    "resize_voxel": 0
+  },
+
+  "analyze_t1": {
+    "pvs": {
+      "enabled": true,
+      "threshold": null,
+      "exclude_cerebellum": true
+    }
+  },
+
+  "analyze_dwi": {
+    "fwe": {
+      "enabled": true
+    },
+    "tti": {
+      "enabled": true,
+      "method": "Anisotropic",
+      "shells": [0, 1500, 3000]
+    },
+    "alps": {
+      "enabled": true
+    }
+  },
+
+  "exclude_subjects": [],
+
+  "tool_paths": {
+    "freesurfer_home": "/path/to/freesurfer",
+    "idio_home": "/path/to/iDIO-master"
+  }
+}

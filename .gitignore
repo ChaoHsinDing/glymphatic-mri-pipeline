@@ -1,0 +1,39 @@
+# Python build / cache
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.coverage
+.pytest_cache/
+.mypy_cache/
+.tox/
+.venv/
+venv/
+
+# OS / editor cruft
+.DS_Store
+*.swp
+
+# Imaging data — NEVER commit patient data
+*.nii
+*.nii.gz
+*.dcm
+*.bval
+*.bvec
+*.mgz
+sub-*/
+derivatives/
+participants.tsv
+*.xlsx
+
+# Machine-local setup written by `glym setup`
+glym/.env
+*.local.json
+
+# SDD execution scratch (ledger/briefs/diffs) — never publish
+.superpowers/
+
+# Local Claude Code settings
+.claude/

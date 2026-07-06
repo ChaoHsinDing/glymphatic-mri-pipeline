@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "glym"
+version = "0.1.0"
+description = "Unified neuroimaging pipeline for glymphatic analysis (PVS, FWE, TTI, ALPS)"
+readme = "README.md"
+requires-python = ">=3.8"
+license = {text = "MIT"}
+authors = [
+    {name = "ChaoHsinDing", email = "chaohsinding@gmail.com"}
+]
+dependencies = [
+    "click>=8.0",
+    "numpy>=1.18",
+    "nibabel>=3.0",
+    "dipy>=1.5",
+    "scipy>=1.2",
+    "pandas>=1.0",
+]
+
+[project.scripts]
+glym = "glym.cli:main"
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=7.0",
+    "ruff>=0.1",
+]
+
+[tool.setuptools.packages.find]
+where = ["."]
+
+[tool.setuptools.package-data]
+glym = ["data/atlases/*.json"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py38"
+
+[tool.ruff.lint]
+# Deterministic gate: fail CI only on genuine errors (syntax, undefined names,
+# invalid comparisons), never on legacy cosmetic style. This keeps the lint
+# step green across the source churn from Plans 1-4 while still catching real
+# breakage. Tightening the ruleset is a post-release roadmap item.
+select = ["E9", "F63", "F7", "F82"]
