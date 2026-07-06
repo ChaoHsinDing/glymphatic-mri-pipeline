@@ -96,7 +96,6 @@ def test_save_reports_writes_text_and_json(tmp_path):
 
 
 def test_pipeline_version_matches_package_version():
-    # Guards the version drift called out in the release spec (section 8):
-    # report.PipelineReport.pipeline_version must track glym.__version__.
-    # Plan 1 reconciles the two before Plan 5 runs (execution order 1 -> 5).
+    # Guards version drift: report.PipelineReport.pipeline_version must track
+    # glym.__version__ (single source of truth).
     assert PipelineReport().pipeline_version == glym.__version__

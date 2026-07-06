@@ -1,4 +1,4 @@
-"""Tests for multi-shell DWI merge helpers (Plan 3)."""
+"""Tests for multi-shell DWI merge helpers."""
 
 from pathlib import Path
 from unittest.mock import patch

@@ -181,6 +181,29 @@ def check_cuda() -> DependencyStatus:
                             install_url=url, install_hint=hint, auto_installable=False)
 
 
+def check_idio() -> DependencyStatus:
+    """Detect the iDIO bash preprocessing pipeline (env iDIO_HOME / setup cache / common dirs).
+
+    iDIO is required for the preprocess stage. It is fetched by ``glym setup`` (it
+    carries no redistributable upstream license, so it is not committed here).
+    """
+    url = "https://github.com/iDIO4dMRI/iDIO"
+    hint = "Run 'glym setup' (set GLYM_IDIO_URL) or set iDIO_HOME / tool_paths.idio_home"
+    from .setup_deps import _discover_idio_home
+    idio = _discover_idio_home()
+    if idio is None:
+        for candidate in (Path.home() / "iDIO-master", Path("/opt/iDIO")):
+            if (candidate / "Main.sh").exists():
+                idio = candidate
+                break
+    if idio is not None:
+        return DependencyStatus("iDIO", "required", True, version="found", path=str(idio),
+                                install_url=url, install_hint=hint, auto_installable=False)
+    return DependencyStatus("iDIO", "required", False,
+                            error="iDIO not found (iDIO_HOME unset, not in setup cache)",
+                            install_url=url, install_hint=hint, auto_installable=False)
+
+
 def check_matlab() -> DependencyStatus:
     url = "https://www.mathworks.com/products/matlab.html"
     hint = "Install MATLAB (needed only for examples/ full PVSMapping toolbox)"
@@ -206,10 +229,16 @@ def check_all_dependencies() -> List[DependencyStatus]:
         check_ants(),
         check_fsl(),
         check_freesurfer(),
+        check_idio(),
         check_qit(),
         check_cuda(),
         check_matlab(),
     ]
+
+
+def count_missing_required(deps: List[DependencyStatus]) -> int:
+    """Number of ``required`` dependencies that were not found."""
+    return sum(1 for d in deps if d.category == "required" and not d.found)
 
 
 def print_dependency_report(deps: List[DependencyStatus]) -> Tuple[int, int]:

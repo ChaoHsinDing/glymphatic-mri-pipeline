@@ -14,10 +14,14 @@ def test_scrub_phi_removes_all_phi_keys(tmp_path):
         "PatientID": "TEST0001",
         "PatientBirthDate": "1990-01-01",
         "PatientSex": "F",
+        "InstitutionName": "Example General Hospital",
         "InstitutionAddress": "123 Example Street",
         "StationName": "SCANNER01",
         "DeviceSerialNumber": "00000000",
         "InstitutionalDepartmentName": "Radiology",
+        "ReferringPhysicianName": "Dr. Referring",
+        "PerformingPhysicianName": "Dr. Performing",
+        "OperatorsName": "Tech One",
         "AcquisitionDateTime": "1990-01-01T00:00:00",
         "RepetitionTime": 3.2,
         "EchoTime": 0.09,
@@ -35,7 +39,9 @@ def test_scrub_phi_removes_all_phi_keys(tmp_path):
 def test_phi_keys_cover_patient_and_institution_fields():
     for key in (
         "PatientName", "PatientID", "PatientBirthDate",
-        "InstitutionAddress", "StationName", "DeviceSerialNumber",
+        "InstitutionName", "InstitutionAddress", "StationName",
+        "DeviceSerialNumber", "ReferringPhysicianName",
+        "PerformingPhysicianName", "OperatorsName",
         "AcquisitionDateTime", "StudyDate",
     ):
         assert key in PHI_KEYS

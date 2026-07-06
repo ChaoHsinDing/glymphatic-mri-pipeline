@@ -1,4 +1,4 @@
-"""Tests for arterial-territory regional analysis (Plan 3)."""
+"""Tests for arterial-territory regional analysis."""
 
 from pathlib import Path
 from unittest.mock import patch
@@ -110,6 +110,12 @@ def test_run_regional_orchestration(tmp_path, write_nifti, monkeypatch):
     # Metric maps expected by run_regional (FW_F under fwe/, PVS under pvs/)
     write_nifti(np.ones((2, 2, 2), dtype=np.float32), subj_dir / "fwe" / "FW_F.nii.gz")
 
+    # FreeSurfer recon inputs the precheck requires (warp is stubbed, so dummies suffice)
+    recon_mri = subj_dir / "freesurfer" / "recon" / "mri"
+    (recon_mri / "transforms").mkdir(parents=True)
+    (recon_mri / "brain.mgz").write_bytes(b"\x00")
+    (recon_mri / "transforms" / "talairach.xfm").write_text("1 0 0 0\n")
+
     atlas = np.zeros((2, 2, 2), dtype=np.int16)
     atlas[0, 0, 0] = 2   # ACA
     atlas[0, 0, 1] = 10  # MCA
@@ -146,6 +152,34 @@ def test_run_regional_orchestration(tmp_path, write_nifti, monkeypatch):
     assert result.territory_stats["FW_F"]["ACA"]["volume"] == 1
     assert result.territory_stats["FW_F"]["WholeBrain"]["volume"] == 2
     assert set(result.masks.keys()) == {"ACA", "MCA", "WholeBrain"}
+
+    # Stats must be persisted to disk (not just returned in memory)
+    import json as _json
+    stats_json = deriv / subj / "regional" / "regional_stats.json"
+    stats_csv = deriv / subj / "regional" / "regional_stats.csv"
+    assert stats_json.exists() and stats_csv.exists()
+    assert set(result.stats_files) == {str(stats_json), str(stats_csv)}
+    loaded = _json.loads(stats_json.read_text())
+    assert loaded["FW_F"]["ACA"]["volume"] == 1
+    assert "metric,territory,mean,volume" in stats_csv.read_text()
+
+
+def test_run_regional_requires_freesurfer_recon(tmp_path, write_nifti):
+    # atlas is set but the FreeSurfer recon is absent -> clear FileNotFoundError
+    atlas_path = write_nifti(np.zeros((2, 2, 2), dtype=np.int16), tmp_path / "atlas.nii.gz")
+    deriv = tmp_path / "derivatives" / "glym"
+    cfg = GlymConfig(
+        bids_dir=tmp_path,
+        analyze_dwi=AnalyzeDWIConfig(
+            regional=RegionalConfig(enabled=True, atlas_file=str(atlas_path))
+        ),
+    )
+    try:
+        run_regional("sub-01", cfg, deriv)
+    except FileNotFoundError as e:
+        assert "recon" in str(e).lower()
+    else:
+        raise AssertionError("expected FileNotFoundError when the recon is missing")
 
 
 def test_run_regional_requires_atlas(tmp_path):

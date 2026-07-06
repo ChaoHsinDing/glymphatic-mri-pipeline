@@ -1,5 +1,7 @@
 """Tests for glym.doctor dependency detection."""
 
+from pathlib import Path
+
 import glym.doctor as doctor
 from glym.doctor import DependencyStatus, _check_python_package
 
@@ -55,6 +57,7 @@ def test_check_dcm2niix_found(monkeypatch):
     monkeypatch.setattr(doctor, "get_command_version", lambda *a, **k: "v1.0.20220720")
     s = check_dcm2niix()
     assert s.found is True
+    assert s.version == "v1.0.20220720"   # first whitespace token of the banner
     assert s.category == "required"
     assert s.auto_installable is True
     assert s.install_hint == "conda install -c conda-forge dcm2niix"
@@ -137,6 +140,30 @@ def test_check_mrtrix3_found(monkeypatch):
 
 
 from glym.doctor import check_qit, check_cuda, check_matlab, check_all_dependencies
+
+
+def test_check_idio_found_via_env(monkeypatch, tmp_path):
+    from glym.doctor import check_idio
+    (tmp_path / "Main.sh").write_text("#!/bin/bash\n")
+    monkeypatch.setenv("iDIO_HOME", str(tmp_path))
+    s = check_idio()
+    assert s.name == "iDIO"
+    assert s.category == "required"
+    assert s.found is True
+    assert s.path == str(tmp_path)
+
+
+def test_check_idio_missing(monkeypatch, tmp_path):
+    from glym.doctor import check_idio
+    monkeypatch.delenv("iDIO_HOME", raising=False)
+    monkeypatch.setenv("GLYM_CACHE_DIR", str(tmp_path / "empty-cache"))
+    monkeypatch.setattr(doctor.Path, "home", classmethod(lambda cls: tmp_path / "nohome"))
+    s = check_idio()
+    assert s.category == "required"
+    # /opt/iDIO is not present in the test environment
+    if not (Path("/opt/iDIO") / "Main.sh").exists():
+        assert s.found is False
+        assert "iDIO" in (s.error or "")
 
 
 def test_check_qit_optional_missing(monkeypatch):

@@ -62,7 +62,8 @@ def configure(config_path=None) -> dict:
         }
     return raw
 
-# ─── PHI scrubbing (parity with the packaged converter) ──────────────────────
+# ─── PHI scrubbing of DICOM-derived JSON sidecars (the packaged `glym convert`
+# relies on dcm2niix defaults and does not do this) ──────────────────────────
 PHI_KEYS = frozenset({
     "PatientName",
     "PatientID",
@@ -73,10 +74,14 @@ PHI_KEYS = frozenset({
     "AcquisitionDateTime",
     "AcquisitionTime",
     "StudyDate",
+    "InstitutionName",
     "InstitutionAddress",
     "StationName",
     "DeviceSerialNumber",
     "InstitutionalDepartmentName",
+    "ReferringPhysicianName",
+    "PerformingPhysicianName",
+    "OperatorsName",
 })
 
 
@@ -453,6 +458,14 @@ def enumerate_sessions(cohort_name, cfg):
     """
     source = cfg["source"]
     prefix = cfg["sub_prefix"]
+
+    if not source.is_dir():
+        print(
+            f"Source directory not found: {source} — did you edit "
+            "config.example-study.json?",
+            file=sys.stderr,
+        )
+        return
 
     if cfg.get("timepoints") is None:
         # EVT: single timepoint, subjects directly under source

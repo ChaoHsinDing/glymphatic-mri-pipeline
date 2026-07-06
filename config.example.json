@@ -14,7 +14,7 @@
   },
 
   "preprocess": {
-    "cuda": true,
+    "cuda": false,
     "slice_to_volume": false,
     "bzero_threshold": 10,
     "resize_voxel": 0
@@ -33,7 +33,7 @@
       "enabled": true
     },
     "tti": {
-      "enabled": true,
+      "enabled": false,
       "method": "Anisotropic",
       "shells": [0, 1500, 3000]
     },

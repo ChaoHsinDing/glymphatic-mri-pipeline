@@ -173,18 +173,46 @@ def test_discover_idio_home_from_cache(tmp_path, monkeypatch):
 
 def test_run_setup_orchestrates(tmp_path, monkeypatch):
     idio = tmp_path / "vendor" / "iDIO"
-    calls = {"atlases": False}
+    captured = {}
 
     monkeypatch.setattr(sd, "download_idio", lambda cache: idio)
-    monkeypatch.setattr(sd, "download_atlases",
-                        lambda manifest, cache: calls.__setitem__("atlases", True))
+
+    def fake_atlases(manifest, cache):
+        captured["manifest"] = manifest
+    monkeypatch.setattr(sd, "download_atlases", fake_atlases)
     monkeypatch.setattr(sd, "discover_tool_paths",
                         lambda: {"fsldir": "/opt/fsl", "freesurfer_home": None,
                                  "qit": None, "dcm2niix": "/usr/bin/dcm2niix",
                                  "idio_home": None})
 
     paths = sd.run_setup(tmp_path)
-    assert calls["atlases"] is True
+    assert captured["manifest"] == sd.DEFAULT_MANIFEST   # fetches the bundled manifest
     assert paths["idio_home"] == str(idio)     # run_setup overrides with the fetched iDIO
     assert paths["fsldir"] == "/opt/fsl"
     assert os.environ["iDIO_HOME"] == str(idio)
+
+
+def test_download_file_cleans_partial_on_failure(tmp_path, monkeypatch):
+    # A mid-stream failure must not leave a partial dest (nor a stray .part) behind.
+    dest = tmp_path / "sub" / "demo.nii.gz"
+
+    class FakeResp:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *a):
+            return False
+
+    monkeypatch.setattr(sd.urllib.request, "urlopen",
+                        lambda url, timeout=None: FakeResp())
+
+    def boom(src, out):
+        out.write(b"partial-bytes")
+        raise OSError("connection reset mid-download")
+
+    monkeypatch.setattr(sd.shutil, "copyfileobj", boom)
+
+    with pytest.raises(OSError):
+        sd._download_file("http://example/demo.nii.gz", dest)
+    assert not dest.exists()
+    assert not (dest.parent / "demo.nii.gz.part").exists()

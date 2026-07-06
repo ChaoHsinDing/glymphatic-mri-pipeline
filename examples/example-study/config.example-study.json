@@ -1,7 +1,6 @@
 {
   "bids_dir": "/path/to/study/BIDS/example-study",
   "stroke_mask_dir": "/path/to/study/no_stroke_masks",
-  "atlas_mni": "/path/to/DiffusionToolbox/PVSMapping/lib/Atlas_MNI152/Atlas_182_MNI152/ArterialAtlas_level2.nii",
   "atlas_labels_file": "/path/to/DiffusionToolbox/PVSMapping/lib/Atlas_MNI152/ArterialAtlasLables.txt",
   "cores_total": 8,
   "max_parallel_subjects": 2,

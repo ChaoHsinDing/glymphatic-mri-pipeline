@@ -1,5 +1,6 @@
 """Command-line interface for glym."""
 
+import os
 import sys
 from pathlib import Path
 from typing import Optional
@@ -8,7 +9,7 @@ import click
 
 from . import __version__
 from .config import load_config, ConfigError, GlymConfig
-from .doctor import run_check, run_doctor
+from .doctor import run_check
 from .utils.logging import setup_logger, get_logger
 
 
@@ -52,14 +53,13 @@ def check():
 @click.option("--json", "output_json", is_flag=True, help="Output a JSON dependency report")
 def doctor(output_json: bool):
     """Detect dependencies and print install guidance."""
-    from .doctor import check_all_dependencies
+    from .doctor import check_all_dependencies, count_missing_required, run_doctor
     if output_json:
         import json as _json
         from dataclasses import asdict
         deps = check_all_dependencies()
         click.echo(_json.dumps([asdict(d) for d in deps], indent=2))
-        missing_required = sum(1 for d in deps if d.category == "required" and not d.found)
-        sys.exit(0 if missing_required == 0 else 1)
+        sys.exit(0 if count_missing_required(deps) == 0 else 1)
     success = run_doctor()
     sys.exit(0 if success else 1)
 
@@ -73,11 +73,15 @@ def install_deps_cmd():
 
 @main.command()
 @click.option("--cache-dir", "cache_dir", default=None, type=click.Path(),
-              help="Directory for downloaded iDIO + atlases")
+              help="Directory for the downloaded iDIO install")
 def setup(cache_dir: Optional[str]):
-    """Download iDIO + atlases and discover tool paths."""
+    """Fetch iDIO (set GLYM_IDIO_URL) and discover tool paths."""
     from .setup_deps import run_setup
-    paths = run_setup(Path(cache_dir) if cache_dir else None)
+    try:
+        paths = run_setup(Path(cache_dir) if cache_dir else None)
+    except Exception as e:
+        click.echo(f"Error: {e}", err=True)
+        sys.exit(1)
     click.echo("\nDiscovered tool paths:")
     for key, value in paths.items():
         click.echo(f"  {key}: {value}")
@@ -272,6 +276,12 @@ def run(config_path: str, skip_convert: bool, skip_preflight: bool):
         logger = get_logger()
 
         if not skip_preflight:
+            # Surface a config-provided iDIO path to the env-based dependency
+            # check so the gate does not false-fail when iDIO comes from config.
+            if config.tool_paths.idio_home and Path(config.tool_paths.idio_home).exists():
+                # Config is authoritative (matches get_idio_home's config-first order),
+                # so overwrite any stale iDIO_HOME rather than setdefault.
+                os.environ["iDIO_HOME"] = config.tool_paths.idio_home
             from .doctor import run_doctor
             if not run_doctor(required_only=True):
                 click.echo(
@@ -280,8 +290,9 @@ def run(config_path: str, skip_convert: bool, skip_preflight: bool):
                     err=True,
                 )
                 sys.exit(1)
-            from .validate import validate_all_subjects
-            validate_all_subjects(config.bids_dir, config.exclude_subjects or [])
+            from .validate import validate_all_subjects, print_compatibility_matrix
+            capabilities = validate_all_subjects(config.bids_dir, config.exclude_subjects or [])
+            print_compatibility_matrix(capabilities)
 
         from .report import PipelineReport, save_reports, generate_text_report
 

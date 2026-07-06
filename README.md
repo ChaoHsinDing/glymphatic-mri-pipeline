@@ -36,11 +36,19 @@ cd glymphatic-mri-pipeline
 
 pip install -e ".[dev]"      # install the glym package (or: source setup.sh)
 
-glym setup                    # download iDIO + atlases; discover installed tool paths
+glym setup                    # fetch iDIO (needs GLYM_IDIO_URL — see below); discover tool paths
 glym doctor                   # report which required tools are present + how to install the rest
 glym init -o myconfig.json    # generate a ready-to-run config (auto-fills discovered paths)
 glym run -c myconfig.json     # run the full pipeline (preflight-gated)
 ```
+
+> **Before `glym setup`:** iDIO carries no redistributable license, so it is not
+> bundled. Point setup at an iDIO release archive with
+> `export GLYM_IDIO_URL=<url to an iDIO .tar.gz>` (or place an extracted iDIO
+> tree at `~/.cache/glym/vendor/iDIO`, or set `iDIO_HOME` /
+> `tool_paths.idio_home`). See [THIRD_PARTY.md](THIRD_PARTY.md). Reference
+> atlases for the optional regional stage are not auto-downloaded yet — supply
+> them manually via `analyze_dwi.regional.atlas_file`.
 
 `glym run` refuses to start if a **required** tool is missing, so multi-hour
 runs never fail late on a missing binary. Pass `--skip-preflight` to bypass.
@@ -57,7 +65,7 @@ conda/pip-installable ones for you.
 | Command | Description |
 |---------|-------------|
 | `glym doctor [--json]` | Detect dependencies + print install guidance (supersedes `glym check`) |
-| `glym setup` | Download iDIO + atlases and discover tool paths |
+| `glym setup` | Fetch iDIO (via `GLYM_IDIO_URL`) and discover tool paths |
 | `glym init -o config.json` | Generate a config, auto-filling discovered tool paths |
 | `glym install-deps` | Auto-install the auto-installable dependencies (conda/pip) |
 | `glym validate -c config.json` | Show the subject compatibility matrix |
@@ -102,13 +110,15 @@ Recommended: T1w 3D MPRAGE ~1 mm; DWI multi-shell (b=0/1500/3000) with AP/PA;
 ## Dependencies
 
 The `glym` orchestration code is MIT-licensed. It **wraps** external tools that
-keep their own licenses, and **downloads** iDIO + reference atlases at
-`glym setup` time (they are not redistributed in this repo). Run `glym doctor`
-for live status + install guidance.
+keep their own licenses, and **fetches iDIO** at `glym setup` time (it is not
+redistributed here — set `GLYM_IDIO_URL`). Reference atlases for the optional
+regional stage are not auto-downloaded yet; supply them manually. Run
+`glym doctor` for live status + install guidance.
 
 | Tool | Class | Purpose |
 |------|-------|---------|
 | FSL 6.0+, MRtrix3 3.0+, ANTs 2.0+, FreeSurfer 7.0+, dcm2niix | required | preprocessing + conversion |
+| iDIO (fetched by `glym setup`) | required | DWI/T1 preprocessing (steps 1–5) |
 | numpy / scipy / pandas / nibabel / dipy / click | required | installed with `glym` |
 | QIT | optional | TTI + Frangi PVS |
 | CUDA | optional | GPU eddy |
@@ -131,7 +141,8 @@ glymphatic-mri-pipeline/
 └── docs/METHODS.md
 ```
 
-iDIO (bash preprocessing) and reference atlases are fetched by `glym setup`.
+iDIO (bash preprocessing) is fetched by `glym setup` (set `GLYM_IDIO_URL`);
+reference atlases for the optional regional stage are supplied manually.
 
 ## Examples
 

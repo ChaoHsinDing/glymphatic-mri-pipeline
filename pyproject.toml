@@ -7,7 +7,7 @@ name = "glym"
 version = "0.1.0"
 description = "Unified neuroimaging pipeline for glymphatic analysis (PVS, FWE, TTI, ALPS)"
 readme = "README.md"
-requires-python = ">=3.8"
+requires-python = ">=3.9"
 license = {text = "MIT"}
 authors = [
     {name = "ChaoHsinDing", email = "chaohsinding@gmail.com"}
@@ -41,11 +41,11 @@ testpaths = ["tests"]
 
 [tool.ruff]
 line-length = 100
-target-version = "py38"
+target-version = "py39"
 
 [tool.ruff.lint]
 # Deterministic gate: fail CI only on genuine errors (syntax, undefined names,
 # invalid comparisons), never on legacy cosmetic style. This keeps the lint
-# step green across the source churn from Plans 1-4 while still catching real
-# breakage. Tightening the ruleset is a post-release roadmap item.
+# step green across legacy source churn while still catching real breakage.
+# Tightening the ruleset is a post-release roadmap item.
 select = ["E9", "F63", "F7", "F82"]

@@ -1,4 +1,4 @@
-"""Tests for FWE median_otsu fallback and ALPS EA_HOME export (Plan 3)."""
+"""Tests for FWE median_otsu fallback and ALPS EA_HOME export."""
 
 from pathlib import Path
 from unittest.mock import patch

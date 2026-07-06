@@ -1241,7 +1241,6 @@ def analyze_session(
     subject_path: Path,
     session_id: str,
     config,
-    atlas_mni: Path,
     stroke_mask_dir: Path,
     idio_home: Path,
     threads: int = 4,
@@ -1260,9 +1259,6 @@ def analyze_session(
         BIDS session identifier (e.g. ``"ses-baseline"``).
     config:
         ``GlymConfig`` instance supplying ``analyze_t1.pvs.threshold`` etc.
-    atlas_mni:
-        Path to the arterial atlas in MNI152 space
-        (``ArterialAtlas_level2.nii``).
     stroke_mask_dir:
         Directory containing per-subject stroke mask NIfTI files.
     idio_home:
@@ -1481,11 +1477,10 @@ def run_main(args) -> int:
     # 1. Load main glym config (bids_dir, cores_total, etc.)
     config = load_config(args.config)
 
-    # 2. Load extra fields from raw JSON (stroke_mask_dir, atlas_mni)
+    # 2. Load extra fields from raw JSON (stroke_mask_dir)
     with open(args.config) as f:
         raw = json.load(f)
     stroke_mask_dir = Path(raw["stroke_mask_dir"])
-    atlas_mni = Path(raw["atlas_mni"])
     idio_env = os.environ.get("iDIO_HOME")
     if not idio_env:
         raise SystemExit(
@@ -1543,7 +1538,7 @@ def run_main(args) -> int:
         future_to_session = {
             pool.submit(
                 analyze_session,
-                subject_path, session_id, config, atlas_mni,
+                subject_path, session_id, config,
                 stroke_mask_dir, idio_home, threads,
             ): (subject_path, session_id)
             for subject_path, session_id in sessions
@@ -1566,14 +1561,21 @@ def run_main(args) -> int:
     df = pd.DataFrame(rows, columns=STATS_COLUMNS)
     df = df.sort_values(["subject_id", "session_id"])
 
-    df_baseline = df[df["session_id"] == "ses-baseline"]
-    df_90d = df[df["session_id"] == "ses-90d"]
     df_defs = pd.DataFrame(COLUMN_DEFINITIONS, columns=["column", "description"])
 
+    # Split into one sheet per session actually present in the data, rather
+    # than assuming fixed "ses-baseline"/"ses-90d" labels — the example
+    # config's `study.cohorts[].timepoints` can define arbitrary session IDs.
     out_xlsx = config.derivatives_dir / "analyses_summary.xlsx"
+    session_counts = []
     with pd.ExcelWriter(out_xlsx) as writer:
-        df_baseline.to_excel(writer, sheet_name="baseline", index=False)
-        df_90d.to_excel(writer, sheet_name="90d", index=False)
+        for sid, g in df.groupby("session_id", sort=True):
+            sheet_name = str(sid)
+            if sheet_name.startswith("ses-"):
+                sheet_name = sheet_name[len("ses-"):]
+            sheet_name = (sheet_name or str(sid))[:31]  # Excel sheet name limit
+            g.to_excel(writer, sheet_name=sheet_name, index=False)
+            session_counts.append(f"{sheet_name}={len(g)}")
         df_defs.to_excel(writer, sheet_name="definitions", index=False)
 
     # One CSV mirror with all rows — for grep-ability / scripted downstream
@@ -1583,7 +1585,7 @@ def run_main(args) -> int:
 
     logger.info(
         f"Wrote {len(rows)} rows to {out_xlsx} "
-        f"(baseline={len(df_baseline)}, 90d={len(df_90d)}, definitions={len(df_defs)})"
+        f"({', '.join(session_counts)}, definitions={len(df_defs)})"
     )
     logger.info(f"Done. successes={len(rows)} failures={failures}")
     return 0

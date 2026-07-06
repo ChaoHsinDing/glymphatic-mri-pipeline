@@ -31,9 +31,17 @@ def _sha256(path: Path) -> str:
 
 
 def _download_file(url: str, dest: Path) -> None:
+    """Download url -> dest atomically (stream to .part, rename on success)."""
     dest.parent.mkdir(parents=True, exist_ok=True)
-    with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as resp, open(dest, "wb") as out:
-        shutil.copyfileobj(resp, out)
+    tmp = dest.with_name(dest.name + ".part")
+    try:
+        with urllib.request.urlopen(url, timeout=DOWNLOAD_TIMEOUT) as resp, open(tmp, "wb") as out:
+            shutil.copyfileobj(resp, out)
+        tmp.replace(dest)
+    finally:
+        # On any failure the partial .part is removed; on success it was renamed away.
+        if tmp.exists():
+            tmp.unlink()
 
 
 def load_manifest(path: Path) -> list:
@@ -77,7 +85,12 @@ def _extract_idio(archive: Path, idio_home: Path) -> None:
     staging.mkdir(parents=True, exist_ok=True)
     with tarfile.open(archive, "r:gz") as tf:
         names = tf.getnames()
-        tf.extractall(staging, filter="data")
+        try:
+            tf.extractall(staging, filter="data")
+        except TypeError:
+            # Interpreters without the PEP 706 `filter` backport (<3.8.17/3.9.17/
+            # 3.10.12/3.11.4, <3.12) don't accept the kwarg; fall back plainly.
+            tf.extractall(staging)
     top = staging / names[0].split("/")[0] if names else staging
     src = top if (top / "Main.sh").exists() else staging
     if idio_home.exists():

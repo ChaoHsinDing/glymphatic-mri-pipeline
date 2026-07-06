@@ -19,7 +19,7 @@ Use it as a worked example: copy the scripts and
 | `run_pipeline.sh` | End-to-end driver: `glym preprocess` then `analyze_study.py` then merge. |
 | `run_remaining.sh` | Resume driver with a live progress monitor. |
 | `analyze_study.py` | Session-aware analysis: FWE / ALPS / PVS + arterial-territory (ACA/MCA/PCA) regional stats + optional lesion-mask exclusion. |
-| `run_pvsmapping.sh` | **Optional** full MATLAB Frangi PVS mapping (higher fidelity than the native-Python PVS). |
+| `run_pvsmapping.sh` | **Required (analysis)** full MATLAB Frangi PVS mapping — called unconditionally by `analyze_study.py`'s analysis stage; there is no native-Python fallback in this example. |
 | `merge_analyses.py` | Merge per-cohort `analyses_summary.xlsx` into one workbook. |
 | `tests/test_convert_to_bids.py` | Unit test for the PHI scrubber. |
 
@@ -28,34 +28,36 @@ Use it as a worked example: copy the scripts and
 1. Install and set up the core pipeline (from the repo root):
    ```bash
    pip install -e .
-   glym setup      # downloads iDIO + atlases, discovers tool paths
+   glym setup      # fetch iDIO (set GLYM_IDIO_URL), discover tool paths
    glym doctor     # confirm required tools are present
    ```
 2. `dcm2niix` and `fslmerge` (FSL) on `PATH` for the conversion step.
+3. **MATLAB PVS mapping — hard-required to run the analysis stage.**
+   `run_pipeline.sh`'s analysis step calls `analyze_study.py`, whose
+   `analyze_session()` invokes `run_pvs_via_pvsmapping_sh(...)`
+   unconditionally as step 3 of every session. There is **no fallback** to
+   the native-Python PVS in this example — without the following, the
+   analysis stage will fail:
 
-### Optional: full MATLAB PVS mapping (`run_pvsmapping.sh`)
+   - **MATLAB** (R2019b+), with the **Image Processing Toolbox**.
+   - The **Diffusion Toolbox / PVSMapping** library (Frangi + arterial-atlas
+     masking + the `Frangi_threshold.m` / `Frangi_IQR.m` helpers and the
+     `Atlas_MNI152` arterial atlas), with `PVSMAPPING_LIB` pointed at its
+     `lib` directory.
 
-The native-Python PVS in the core package is a faithful approximation. To
-reproduce the exact calibrated-threshold Frangi PVS maps you also need:
+   Neither can be auto-installed. Obtain MATLAB from MathWorks
+   (https://www.mathworks.com/) under your institution's license, and the
+   Diffusion Toolbox from its distributor. Then point the wrapper at the lib
+   directory:
 
-- **MATLAB** (R2019b+), with the **Image Processing Toolbox**.
-- The **Diffusion Toolbox / PVSMapping** library (Frangi + arterial-atlas
-  masking + the `Frangi_threshold.m` / `Frangi_IQR.m` helpers and the
-  `Atlas_MNI152` arterial atlas).
+   ```bash
+   export PVSMAPPING_LIB=/path/to/DiffusionToolbox/PVSMapping/lib
+   export FREESURFER_HOME=/path/to/freesurfer
+   bash run_pvsmapping.sh -recon /path/to/fs/recon -o /path/to/out -thr 2.3
+   ```
 
-Neither can be auto-installed. Obtain MATLAB from MathWorks
-(https://www.mathworks.com/) under your institution's license, and the
-Diffusion Toolbox from its distributor. Then point the wrapper at the lib
-directory:
-
-```bash
-export PVSMAPPING_LIB=/path/to/DiffusionToolbox/PVSMapping/lib
-export FREESURFER_HOME=/path/to/freesurfer
-bash run_pvsmapping.sh -recon /path/to/fs/recon -o /path/to/out -thr 2.3
-```
-
-If QIT's MATLAB NIfTI toolbox is not auto-discovered, set `QIT_NIFTI_TB`
-to it explicitly.
+   If QIT's MATLAB NIfTI toolbox is not auto-discovered, set `QIT_NIFTI_TB`
+   to it explicitly.
 
 ## Configure
 
@@ -83,9 +85,9 @@ Edit `config.example-study.json`. The `study` section drives conversion:
 - `skip_prefixes` — folder-name prefixes to skip (e.g. accession wrappers).
 - `dcm2niix` / `fslmerge` — `null` means discover on `PATH`.
 
-The glym analysis fields (`bids_dir`, `stroke_mask_dir`, `atlas_mni`,
-`preprocess`, `analyze_t1`, `analyze_dwi`, ...) are read by
-`analyze_study.py` and the core `glym` CLI.
+The glym analysis fields (`bids_dir`, `stroke_mask_dir`, `preprocess`,
+`analyze_t1`, `analyze_dwi`, ...) are read by `analyze_study.py` and the core
+`glym` CLI.
 
 ## Run
 
@@ -107,6 +109,7 @@ README; the drivers pick it up automatically and fall back to
 ## Privacy
 
 All DICOM JSON sidecars are PHI-scrubbed on conversion (`scrub_phi` removes
-`PatientName`, `PatientID`, `PatientBirthDate`, `InstitutionAddress`,
-`StationName`, `DeviceSerialNumber`, and related fields). This template
-ships with zero patient data.
+`PatientName`, `PatientID`, `PatientBirthDate`, `InstitutionName`,
+`InstitutionAddress`, `StationName`, `DeviceSerialNumber`, and related
+fields — see `PHI_KEYS` in `convert_to_bids.py` for the full list). This
+template ships with zero patient data.

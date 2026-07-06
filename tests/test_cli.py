@@ -144,8 +144,12 @@ def test_run_preflight_pass_runs_validate(monkeypatch, tmp_path):
     cfg = _write_config(tmp_path)
     validated = {}
     monkeypatch.setattr(doctor, "run_doctor", lambda required_only=False: True)
-    monkeypatch.setattr(validate_mod, "validate_all_subjects",
-                        lambda bids_dir, exclude: validated.setdefault("called", True) or [])
+
+    def fake_validate(bids_dir, exclude):
+        validated["called"] = True
+        return []  # SubjectCapabilities list; empty is fine for this preflight test
+
+    monkeypatch.setattr(validate_mod, "validate_all_subjects", fake_validate)
     monkeypatch.setattr(preprocess_mod, "run_preprocess",
                         lambda config: (_ for _ in ()).throw(RuntimeError("stop-after-preflight")))
     result = CliRunner().invoke(main, ["run", "-c", str(cfg), "--skip-convert"])

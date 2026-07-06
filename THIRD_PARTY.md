@@ -6,10 +6,6 @@ atlases, and templates that retain their own licenses and citation
 requirements. Nothing in this list is redistributed inside this repository; the
 list documents what `glym setup` fetches and how to cite it.
 
-> **Pre-publish action (see `docs/RELEASE_CHECKLIST.md`):** confirm every
-> license below and the iDIO upstream status before making the repository
-> public.
-
 ## Wrapped neuroimaging tools (user-installed via `glym doctor` / `glym setup`)
 
 | Tool | License | Notes |
@@ -34,15 +30,24 @@ list documents what `glym setup` fetches and how to cite it.
   repo's root file listing (`0_CheckData.sh`, `1_DWIprep.sh` … `7_NetworkProc.sh`,
   `Main.sh`, `SetUpiDIOArg.sh`, `README.md`, `python/`, `share/`) contains no
   `LICENSE`/`LICENSE.md`/`COPYING` file — no explicit open-source license found
-  upstream, matching the vendored copy in the private working tree, which also
-  carries **no LICENSE file**. Until an explicit redistributable license is
-  confirmed upstream, iDIO is **fetched at setup from its official source and
-  NOT committed** to this repository.
+  upstream. Until an explicit redistributable license is confirmed upstream,
+  iDIO is **fetched at setup from its official source and NOT committed** to
+  this repository.
+- **Obtaining it:** `glym setup` installs iDIO into `~/.cache/glym/vendor/iDIO`.
+  Export `GLYM_IDIO_URL=<url to an iDIO release .tar.gz>` before running
+  `glym setup`, or place an extracted iDIO tree at that path (or set `iDIO_HOME`
+  / `tool_paths.idio_home` in your config) yourself. `glym doctor` reports
+  whether iDIO was found.
 - **Citation:** cite iDIO per its upstream `README` "Please cite" section
   (including Chen et al., *Human Brain Mapping* 2023), plus the underlying
   FSL / MRtrix3 / ANTs / PreQual references.
 
-## Atlases & templates (download-at-setup; per-file license + citation)
+## Atlases & templates (per-file license + citation)
+
+These are the reference atlases/templates the pipeline can use. The download
+manifest (`glym/data/atlases/manifest.json`) is not yet populated, so for now
+supply any atlas you need manually — e.g. the arterial atlas for the regional
+stage via `analyze_dwi.regional.atlas_file`. Each retains its own license:
 
 | Atlas / template | License | Citation |
 |---|---|---|
@@ -59,4 +64,6 @@ list documents what `glym setup` fetches and how to cite it.
 
 - **ArterialAtlas (ACA/MCA/PCA + whole-brain, MNI152 space)** — used by the
   generalized regional stage. Cite the ArterialAtlas source and confirm its
-  redistribution/download terms in the manifest (Plan 2 `data/atlases/manifest.json`).
+  redistribution/download terms before adding it to the manifest
+  (`glym/data/atlases/manifest.json`); supply it via
+  `analyze_dwi.regional.atlas_file` for now.

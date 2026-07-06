@@ -91,7 +91,8 @@ def run_fwe(
         )
     else:
         raise ValueError(
-            "No brain mask available for FWE and mask_fallback='none'"
+            f"No brain mask available for FWE and mask_fallback={mask_fallback!r} "
+            "(set mask_fallback='median_otsu' to auto-generate one)"
         )
 
     # Load gradients
@@ -472,7 +473,8 @@ def analyze_subject(
         try:
             from .regional import run_regional
             regional_result = run_regional(subject_id, config, config.derivatives_dir)
-            outputs = list(regional_result.masks.values())
+            outputs = (list(regional_result.masks.values())
+                       + list(regional_result.stats_files))
             result.analyses["regional"] = AnalysisResult(
                 status="completed",
                 outputs=outputs,

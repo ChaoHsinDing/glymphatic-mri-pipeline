@@ -96,7 +96,8 @@ def check_command_exists(cmd: str) -> bool:
         result = subprocess.run(
             ["which", cmd],
             capture_output=True,
-            text=True
+            text=True,
+            timeout=15,
         )
         return result.returncode == 0
     except Exception:
@@ -117,7 +118,8 @@ def get_command_version(cmd: str, version_flag: str = "--version") -> Optional[s
         result = subprocess.run(
             [cmd, version_flag],
             capture_output=True,
-            text=True
+            text=True,
+            timeout=15,
         )
         if result.returncode == 0:
             # Return first non-empty line

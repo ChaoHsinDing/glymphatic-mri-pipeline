@@ -41,7 +41,7 @@ def test_load_config_minimal_defaults(tmp_path):
     assert cfg.max_parallel_subjects == 4
     assert cfg.convert.patterns == {"t1": "T1*", "dwi": "DTI*"}
     assert cfg.convert.skip_patterns == ["*TRACEW*"]
-    assert cfg.preprocess.cuda is True
+    assert cfg.preprocess.cuda is False  # GPU eddy is opt-in
     assert cfg.preprocess.bzero_threshold == 10
     assert cfg.analyze_t1.pvs.enabled is True
     assert cfg.analyze_t1.pvs.threshold is None

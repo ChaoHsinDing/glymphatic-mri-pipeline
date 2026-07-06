@@ -24,7 +24,7 @@ class ConvertConfig:
 @dataclass
 class PreprocessConfig:
     """Configuration for preprocessing."""
-    cuda: bool = True
+    cuda: bool = False  # GPU eddy (eddy_cuda); opt-in — most machines lack a CUDA setup
     slice_to_volume: bool = False
     bzero_threshold: int = 10
     resize_voxel: float = 0
@@ -57,7 +57,7 @@ class FWEConfig:
 @dataclass
 class TTIConfig:
     """Configuration for Tissue Tensor Imaging."""
-    enabled: bool = True
+    enabled: bool = False  # opt-in — requires QIT (an optional external tool)
     method: str = "Anisotropic"
     shells: List[int] = field(default_factory=lambda: [0, 1500, 3000])
 
@@ -72,7 +72,7 @@ class ALPSConfig:
 class RegionalConfig:
     """Configuration for arterial-territory regional analysis."""
     enabled: bool = False
-    atlas_file: Optional[str] = None  # arterial atlas; None -> downloaded default (glym setup)
+    atlas_file: Optional[str] = None  # arterial atlas; must be supplied (no default is bundled yet)
     territories: List[str] = field(
         default_factory=lambda: ["ACA", "MCA", "PCA", "WholeBrain"]
     )
@@ -217,7 +217,7 @@ def _parse_convert(data: Dict[str, Any]) -> ConvertConfig:
 def _parse_preprocess(data: Dict[str, Any]) -> PreprocessConfig:
     """Parse preprocess configuration."""
     return PreprocessConfig(
-        cuda=data.get("cuda", True),
+        cuda=data.get("cuda", False),
         slice_to_volume=data.get("slice_to_volume", False),
         bzero_threshold=data.get("bzero_threshold", 10),
         resize_voxel=data.get("resize_voxel", 0),
@@ -259,7 +259,7 @@ def _parse_analyze_dwi(data: Dict[str, Any]) -> AnalyzeDWIConfig:
 
     tti_data = data.get("tti", {})
     tti = TTIConfig(
-        enabled=tti_data.get("enabled", True),
+        enabled=tti_data.get("enabled", False),
         method=tti_data.get("method", "Anisotropic"),
         shells=tti_data.get("shells", [0, 1500, 3000]),
     )

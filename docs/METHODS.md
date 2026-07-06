@@ -28,7 +28,7 @@ DWI preprocessing was performed using a multi-step pipeline adapted from the iDI
 
 **Configurable parameters:**
 - B-zero threshold: `10` s/mm² (configurable via `preprocess.bzero_threshold`)
-- CUDA acceleration: enabled by default (configurable via `preprocess.cuda`)
+- CUDA acceleration: disabled by default; opt-in (configurable via `preprocess.cuda`). When enabled, `eddy_cuda` is used if a compatible GPU/CUDA toolkit is present.
 - Slice-to-volume correction: disabled by default (configurable via `preprocess.slice_to_volume`)
 
 ### 1.3 T1-Weighted Image Preprocessing
@@ -172,7 +172,7 @@ Quality control metrics were generated at multiple pipeline stages:
 | MRtrix3 | 3.0+ | Denoising, Gibbs removal, 5TT segmentation |
 | ANTs | 2.0+ | Bias correction, brain extraction, registration |
 | FreeSurfer | 7.0+ | Cortical reconstruction, segmentation |
-| DIPY | 1.0+ | FWE, ANLM denoising |
+| DIPY | 1.5+ | FWE, ANLM denoising |
 | QIT | latest | Frangi filter, TTI |
 | dcm2niix | 1.0+ | DICOM conversion |
 

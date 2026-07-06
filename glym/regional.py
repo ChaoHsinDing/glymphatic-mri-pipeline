@@ -8,6 +8,8 @@ atlas, metrics and lesion directory are all config-driven.
 Out of scope (roadmap): QIT ``bitensor_frac`` TTI-derived regional readout.
 """
 
+import csv
+import json
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
@@ -42,6 +44,30 @@ class RegionalResult:
     subject: str
     territory_stats: dict = field(default_factory=dict)  # {metric: {territory: {'mean','volume'}}}
     masks: dict = field(default_factory=dict)            # {territory: path (str)}
+    stats_files: list = field(default_factory=list)      # persisted JSON/CSV stat tables (str paths)
+
+
+def write_territory_stats(territory_stats: dict, out_dir: Path) -> List[str]:
+    """Persist per-territory stats to ``regional_stats.{json,csv}`` under *out_dir*.
+
+    Returns the written file paths (str). The CSV has columns
+    ``metric,territory,mean,volume`` so the numeric readout is analysis-ready.
+    """
+    out_dir = Path(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+    json_path = out_dir / "regional_stats.json"
+    csv_path = out_dir / "regional_stats.csv"
+
+    json_path.write_text(json.dumps(territory_stats, indent=2) + "\n")
+
+    with open(csv_path, "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["metric", "territory", "mean", "volume"])
+        for metric, per_territory in territory_stats.items():
+            for territory, vals in per_territory.items():
+                writer.writerow([metric, territory, vals["mean"], vals["volume"]])
+
+    return [str(json_path), str(csv_path)]
 
 
 def warp_atlas_to_subject(atlas_file: Path, t1: Path, fs_dir: Path, out_dir: Path) -> Path:
@@ -161,12 +187,18 @@ def run_regional(subject: str, config, deriv_dir: Path) -> RegionalResult:
     else:
         raise ValueError(
             "regional.atlas_file is not set. Provide an arterial atlas path in "
-            "config (analyze_dwi.regional.atlas_file) or run 'glym setup' to "
-            "download the default atlas."
+            "config (analyze_dwi.regional.atlas_file); no default atlas is bundled "
+            "or auto-downloaded yet."
         )
 
     t1 = subject_dir / "freesurfer" / "recon" / "mri" / "brain.mgz"
     fs_dir = subject_dir / "freesurfer" / "recon"
+    xfm = fs_dir / "mri" / "transforms" / "talairach.xfm"
+    if not t1.exists() or not xfm.exists():
+        raise FileNotFoundError(
+            f"FreeSurfer recon not found for {subject} (expected {t1} and {xfm}); "
+            "run 'glym preprocess' before regional analysis."
+        )
 
     atlas_in_subject = warp_atlas_to_subject(atlas_file, t1, fs_dir, out_dir)
     territory_masks = build_territory_masks(atlas_in_subject, regional.territories, out_dir)
@@ -187,8 +219,11 @@ def run_regional(subject: str, config, deriv_dir: Path) -> RegionalResult:
             metric_map, territory_masks, lesion_mask
         )
 
+    stats_files = write_territory_stats(territory_stats, out_dir)
+
     return RegionalResult(
         subject=subject,
         territory_stats=territory_stats,
         masks={k: str(v) for k, v in territory_masks.items()},
+        stats_files=stats_files,
     )

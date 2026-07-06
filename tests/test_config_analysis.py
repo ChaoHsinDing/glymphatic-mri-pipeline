@@ -1,12 +1,19 @@
-"""Tests for the generalized-analysis config fields (Plan 3)."""
+"""Tests for the generalized-analysis config fields."""
 
 from glym.config import (
     RegionalConfig,
     FWEConfig,
+    TTIConfig,
     ConvertConfig,
     AnalyzeDWIConfig,
     parse_config,
 )
+
+
+def test_tti_config_default_disabled():
+    # TTI needs QIT (an optional external tool), so it is opt-in by default.
+    assert TTIConfig().enabled is False
+    assert AnalyzeDWIConfig().tti.enabled is False
 
 
 def test_regional_config_defaults():

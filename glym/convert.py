@@ -1,4 +1,12 @@
-"""DICOM to BIDS conversion module."""
+"""DICOM to BIDS conversion module.
+
+De-identification note: conversion relies on dcm2niix's default anonymization,
+which strips patient-identity fields but does NOT remove institution/scanner/
+free-text fields (InstitutionName, StationName, DeviceSerialNumber, ProtocolName,
+SeriesDescription, ...). If your source DICOMs carry identifiers in those fields,
+scrub the emitted JSON sidecars separately (see ``examples/example-study`` for a
+scrubbing helper).
+"""
 
 import fnmatch
 import json
