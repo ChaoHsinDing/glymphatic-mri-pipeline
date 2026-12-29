@@ -90,7 +90,7 @@ Only `bids_dir` is required; everything else has a sensible default. Start from
 | `analyze_t1.pvs.enabled` / `.threshold` | PVS mapping / threshold (null = auto IQR) | true / null |
 | `analyze_dwi.fwe.enabled` / `.mask_fallback` | Free-water elimination / `median_otsu` fallback | true / `median_otsu` |
 | `analyze_dwi.tti.enabled` / `.shells` | Tissue tensor imaging / b-shells | false / `[0,1500,3000]` |
-| `analyze_dwi.alps.enabled` | ALPS index | true |
+| `analyze_dwi.alps.enabled` | ALPS index (needs a shell between b=700 and 1600) | true |
 | `analyze_dwi.regional.enabled` | Per-territory (ACA/MCA/PCA) analysis | false |
 | `convert.merge_shells` | Merge separate shell acquisitions on convert | false |
 
@@ -105,7 +105,8 @@ bids_dataset/
 ```
 
 Recommended: T1w 3D MPRAGE ~1 mm; DWI multi-shell (b=0/1500/3000) with AP/PA;
-≥6 directions for DTI. Outputs land under `bids_dir/derivatives/glym/`.
+≥6 directions for DTI. ALPS needs a shell between b=700 and 1600, and warns
+outside 800–1200. Outputs land under `bids_dir/derivatives/glym/`.
 
 ## Dependencies
 
@@ -117,7 +118,7 @@ regional stage are not auto-downloaded yet; supply them manually. Run
 
 | Tool | Class | Purpose |
 |------|-------|---------|
-| FSL 6.0+, MRtrix3 3.0+, ANTs 2.0+, FreeSurfer 7.0+, dcm2niix | required | preprocessing + conversion |
+| FSL 6.0+, MRtrix3 3.0+, ANTs 2.0+ (2.6.2+ for ALPS), FreeSurfer 7.0+, dcm2niix | required | preprocessing + conversion; ALPS (ANTs, and the JHU atlas inside FSL) |
 | iDIO (fetched by `glym setup`) | required | DWI/T1 preprocessing (steps 1–5) |
 | numpy / scipy / pandas / nibabel / dipy / click | required | installed with `glym` |
 | QIT | optional | TTI + Frangi PVS |
@@ -133,7 +134,7 @@ citations, and [docs/METHODS.md](docs/METHODS.md) for publication-ready methods.
 glymphatic-mri-pipeline/
 ├── glym/                # the Python package (cli, doctor, setup_deps, convert,
 │                        #   preprocess, validate, analyze_t1, analyze_dwi,
-│                        #   regional, report, pvs/, utils/, data/atlases/)
+│                        #   regional, report, alps/, pvs/, utils/, data/atlases/)
 ├── tests/               # core test suite (external tools mocked)
 ├── examples/example-study/   # de-identified, config-driven reproduction template
 ├── config.example.json  ·  pyproject.toml  ·  setup.sh
@@ -166,6 +167,8 @@ path. Copy it and point its `config.example-study.json` at your data.
 See [CITATION.cff](CITATION.cff). Please also cite the underlying tools: FSL
 (Jenkinson 2012), MRtrix3 (Tournier 2019), ANTs (Avants 2011), FreeSurfer
 (Fischl 2012), DIPY (Garyfallidis 2014), QIT (Cabeen 2018), and iDIO (Chen 2023).
+
+ALPS implementation based on in-house code by HeatherHsu (v1.0, 2021).
 
 ## License
 

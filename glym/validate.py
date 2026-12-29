@@ -12,8 +12,8 @@ import numpy as np
 MIN_DIRECTIONS_DTI = 6
 MIN_SHELLS_MULTISHELL = 2  # excluding b=0
 RECOMMENDED_T1_RESOLUTION = 1.5  # mm
-ALPS_TARGET_BVALUE = 1000
-ALPS_BVALUE_TOLERANCE = 200
+ALPS_BVALUE_RANGE = (700, 1600)  # ALPS runs with a shell in this range
+ALPS_USUAL_BVALUE_RANGE = (800, 1200)  # outside this range it runs with a warning
 BVALUE_CLUSTER_THRESHOLD = 100  # for grouping b-values into shells
 
 
@@ -316,18 +316,22 @@ def validate_subject(subject_path: Path) -> SubjectCapabilities:
 
     # Determine ALPS capability
     if caps.can_run_dti:
-        # Check for appropriate b-value for ALPS (~1000)
-        has_alps_shell = any(
-            abs(s - ALPS_TARGET_BVALUE) <= ALPS_BVALUE_TOLERANCE
-            for s in caps.dwi.shells if s > 50
-        )
-        if has_alps_shell:
-            caps.can_run_alps = True
-        else:
+        low, high = ALPS_BVALUE_RANGE
+        usual_low, usual_high = ALPS_USUAL_BVALUE_RANGE
+        alps_shells = [s for s in caps.dwi.shells if low <= s <= high]
+        if not alps_shells:
             caps.warnings.append(
-                f"No b~{ALPS_TARGET_BVALUE} shell found for ALPS "
+                f"No shell between b={low} and b={high} found for ALPS "
                 f"(available: {[s for s in caps.dwi.shells if s > 50]})"
             )
+        else:
+            caps.can_run_alps = True
+            if not any(usual_low <= s <= usual_high for s in alps_shells):
+                caps.warnings.append(
+                    f"ALPS uses shell(s) {alps_shells}, outside the usual "
+                    f"b={usual_low}-{usual_high}; the index depends on the b-value, "
+                    "so do not compare it with values from b~1000 data"
+                )
 
     # Determine PVS capability
     if caps.t1.has_t1:

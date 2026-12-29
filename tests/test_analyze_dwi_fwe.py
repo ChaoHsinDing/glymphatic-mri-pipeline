@@ -1,4 +1,4 @@
-"""Tests for FWE median_otsu fallback and ALPS EA_HOME export."""
+"""Tests for the FWE median_otsu fallback."""
 
 from pathlib import Path
 from unittest.mock import patch
@@ -6,7 +6,7 @@ from unittest.mock import patch
 import numpy as np
 
 import glym.analyze_dwi as adwi
-from glym.analyze_dwi import _median_otsu_mask, run_fwe, run_alps, analyze_subject
+from glym.analyze_dwi import _median_otsu_mask, run_fwe, analyze_subject
 from glym.config import GlymConfig
 from glym.validate import SubjectCapabilities, DWIInfo
 
@@ -91,34 +91,6 @@ def test_run_fwe_no_mask_and_no_fallback_raises(tmp_path, write_nifti):
             assert "mask" in str(e).lower()
         else:
             raise AssertionError("expected ValueError when no mask and fallback='none'")
-
-
-def test_run_alps_exports_ea_home(tmp_path, write_nifti, monkeypatch):
-    fa_dir = tmp_path / "dtifit"
-    fa = write_nifti(np.ones((3, 3, 3), dtype=np.float32), fa_dir / "FA.nii.gz")
-    write_nifti(np.ones((3, 3, 3), dtype=np.float32), fa_dir / "Process_tensor.nii.gz")
-    idio_home = tmp_path / "idio"
-    (idio_home / "ALPS").mkdir(parents=True)
-    (idio_home / "ALPS" / "11_regFA_CalALPS.sh").write_text("#!/bin/bash\n")
-    monkeypatch.delenv("iDIO_HOME", raising=False)
-
-    with patch("glym.analyze_dwi.run_command") as mock_cmd:
-        run_alps(fa, tmp_path / "alps", idio_home=idio_home)
-
-    assert mock_cmd.call_count == 1
-    env = mock_cmd.call_args.kwargs.get("env")
-    assert env is not None
-    assert env["EA_HOME"] == str(idio_home / "ALPS")
-
-
-def test_run_alps_no_idio_home_returns_error(tmp_path, write_nifti, monkeypatch):
-    fa_dir = tmp_path / "dtifit"
-    fa = write_nifti(np.ones((3, 3, 3), dtype=np.float32), fa_dir / "FA.nii.gz")
-    write_nifti(np.ones((3, 3, 3), dtype=np.float32), fa_dir / "Process_tensor.nii.gz")
-    monkeypatch.delenv("iDIO_HOME", raising=False)
-    out = run_alps(fa, tmp_path / "alps", idio_home=None)
-    assert "error" in out
-    assert "iDIO_HOME" in out["error"]
 
 
 def test_analyze_subject_runs_fwe_without_mask(tmp_path, write_nifti, monkeypatch):

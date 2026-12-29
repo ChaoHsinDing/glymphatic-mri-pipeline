@@ -1,6 +1,7 @@
 """Preprocessing module - iDIO steps 1-5 + FreeSurfer."""
 
 import os
+import shutil
 from pathlib import Path
 from typing import Optional
 
@@ -158,21 +159,22 @@ def run_idio_preprocessing(
             dest = preprocess_out / f.name
             if not dest.exists():
                 if f.is_file():
-                    import shutil
                     shutil.copy2(f, dest)
 
-    # Copy DTI outputs
-    dti_dir = idio_output / "5_DTIFIT"
-    if dti_dir.exists():
-        for f in dti_dir.glob("*_FA.nii.gz"):
-            dest = preprocess_out / "FA.nii.gz"
+    copy_dti_outputs(idio_output / "5_DTIFIT", preprocess_out)
+
+
+def copy_dti_outputs(dti_dir: Path, preprocess_out: Path) -> None:
+    """Copy the DTI maps that later stages use (the tensor is for ALPS).
+
+    Args:
+        dti_dir: iDIO 5_DTIFIT directory.
+        preprocess_out: Destination; existing files are kept.
+    """
+    for name in ("FA", "MD", "tensor"):
+        dest = preprocess_out / f"{name}.nii.gz"
+        for f in dti_dir.glob(f"*_{name}.nii.gz"):
             if not dest.exists():
-                import shutil
-                shutil.copy2(f, dest)
-        for f in dti_dir.glob("*_MD.nii.gz"):
-            dest = preprocess_out / "MD.nii.gz"
-            if not dest.exists():
-                import shutil
                 shutil.copy2(f, dest)
 
 

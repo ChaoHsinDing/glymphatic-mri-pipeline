@@ -11,7 +11,6 @@ Part of the example-study reproducibility layer; consumes the installed
 import argparse
 import csv
 import json
-import os
 import sys
 import traceback
 import numpy as np
@@ -28,7 +27,7 @@ from glym.pvs.segment import create_wm_mask_for_pvs
 from glym.pvs.threshold import apply_threshold
 from glym.analyze_t1 import run_frangi_filter
 from glym.analyze_dwi import run_fwe, run_alps
-from glym.utils.logging import setup_logger
+from glym.utils.logging import get_logger, setup_logger
 from glym.utils.parallel import calculate_threads
 from glym.utils.subprocess import run_command
 
@@ -205,8 +204,8 @@ def build_lesion_excluded_wm_mask(
     lesion voxels.
 
     Blank lesion masks (all-zero files) are treated as equivalent to
-    ``lesion_t1_path=None`` — this is intentional because subjects
-    S005/S010/S017/S029 have placeholder stroke mask files that contain no
+    ``lesion_t1_path=None`` — this is intentional because some subjects
+    have placeholder stroke mask files that contain no
     non-zero voxels.  Treating them as a no-op avoids writing an unnecessary
     extra file and keeps downstream handling uniform.
 
@@ -544,7 +543,7 @@ def parse_tiv(aseg_stats_path: Path) -> float:
     FreeSurfer writes a line of the form::
 
         # Measure EstimatedTotalIntraCranialVol, eTIV, Estimated Total
-        Intracranial Volume, 1547231.456789, mm^3
+        Intracranial Volume, 1500000.000000, mm^3
 
     The value (4th comma-separated field, index 3) is returned as a ``float``
     in mm³.
@@ -979,7 +978,7 @@ COLUMN_DEFINITIONS: List[Tuple[str, str]] = [
         "tensor, averaged over PVS_mask. Units: mm²/s."),
     ("ALPS_L",
         "Left-hemisphere DTI-ALPS index (Diffusion-along-Perivascular-Spaces; "
-        "Taoka et al.). Computed by iDIO/ALPS at fixed JHU-template ROIs; "
+        "Taoka et al.). Computed by glym.alps at fixed JHU-template ROIs; "
         "lesion masking is not applied to ALPS ROIs."),
     ("ALPS_R", "Right-hemisphere DTI-ALPS index. Same caveat as ALPS_L."),
     ("ACA_PVS_voxels",
@@ -1055,12 +1054,12 @@ def _nan_safe_mean(data: np.ndarray, mask: np.ndarray) -> float:
 
 
 def _read_alps_csv(alps_csv: Path):
-    """Parse ALPS_L and ALPS_R from the iDIO ALPS output CSV.
+    """Parse ALPS_L and ALPS_R from the ALPS output CSV.
 
-    Expected format::
+    Expected format (further columns are ignored)::
 
-        ALPS_L,ALPS_R
-        1.23,1.45
+        ALPS_L,ALPS_R,...
+        1.23,1.45,...
 
     The first row with two parseable floats is used (header row is skipped
     because ``float("ALPS_L")`` will raise ``ValueError``).
@@ -1143,7 +1142,7 @@ def compute_session_stats(
     tiv_mm3:
         Total intracranial volume in mm³ (from FreeSurfer ``aseg.stats``).
     alps_csv:
-        Path to the ALPS CSV produced by iDIO ALPS (header ``ALPS_L,ALPS_R``).
+        Path to the ALPS CSV written by ``run_alps`` (header ``ALPS_L,ALPS_R,...``).
     staged_outputs_dir:
         Directory containing ``5tt.nii.gz`` and ``aseg.nii.gz`` on the
         FreeSurfer conformed grid (typically ``pvs/Staged_Outputs/``).
@@ -1242,7 +1241,6 @@ def analyze_session(
     session_id: str,
     config,
     stroke_mask_dir: Path,
-    idio_home: Path,
     threads: int = 4,
 ) -> dict:
     """Run all analyses for one session and return a 31-column stats dict.
@@ -1261,8 +1259,6 @@ def analyze_session(
         ``GlymConfig`` instance supplying ``analyze_t1.pvs.threshold`` etc.
     stroke_mask_dir:
         Directory containing per-subject stroke mask NIfTI files.
-    idio_home:
-        Path to the iDIO installation (forwarded to ``run_alps``).
     threads:
         Thread count forwarded to CPU-bound helpers.
 
@@ -1384,10 +1380,13 @@ def analyze_session(
         run_fwe(dwi_preprocessed, dwi_bval, dwi_bvec, fwe_brain_mask, fwe_dir)
 
     # ------------------------------------------------------------------ step 7: ALPS
-    alps_csv = alps_dir / "ALPS.csv"
+    alps_csv = alps_dir / "ALPS_index.csv"
     if not alps_csv.exists():
-        alps_dir.mkdir(parents=True, exist_ok=True)
-        run_alps(fa_file, alps_dir, idio_home)
+        try:
+            run_alps(fa_file, alps_dir, threads=threads)
+        except Exception as exc:
+            # Keep the other measures of this session; ALPS_L/ALPS_R become NaN.
+            get_logger().error(f"[{subject_path.name}/{session_id}] ALPS failed: {exc}")
 
     # ------------------------------------------------------------------ step 8: warp FWE maps DWI → BIDS T1
     fw_f_t1 = fwe_dir / "FW_F_T1.nii.gz"
@@ -1440,7 +1439,7 @@ def build_argparser() -> argparse.ArgumentParser:
         "--subjects",
         type=str,
         default=None,
-        help="Comma-separated subject codes to process (without sub- prefix, e.g. S007,S010)",
+        help="Comma-separated subject codes to process (without sub- prefix, e.g. 01,02)",
     )
     p.add_argument(
         "--sessions",
@@ -1481,13 +1480,6 @@ def run_main(args) -> int:
     with open(args.config) as f:
         raw = json.load(f)
     stroke_mask_dir = Path(raw["stroke_mask_dir"])
-    idio_env = os.environ.get("iDIO_HOME")
-    if not idio_env:
-        raise SystemExit(
-            "iDIO_HOME is not set. Run `glym setup` or export iDIO_HOME "
-            "to point at your iDIO install."
-        )
-    idio_home = Path(idio_env)
 
     # 3. Set up logger
     logger = setup_logger(config.logs_dir, name="analyze_study")
@@ -1539,7 +1531,7 @@ def run_main(args) -> int:
             pool.submit(
                 analyze_session,
                 subject_path, session_id, config,
-                stroke_mask_dir, idio_home, threads,
+                stroke_mask_dir, threads,
             ): (subject_path, session_id)
             for subject_path, session_id in sessions
         }

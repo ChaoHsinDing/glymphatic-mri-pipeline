@@ -34,8 +34,6 @@ fi
 # iDIO home: respect an existing setting; otherwise fall back to a repo-local
 # copy if present (glym setup downloads iDIO into its cache when it is not).
 export iDIO_HOME="${iDIO_HOME:-${SCRIPT_DIR}/iDIO-master}"
-# ALPS support directory used by iDIO/ALPS/11_regFA_CalALPS.sh.
-export EA_HOME="${EA_HOME:-${iDIO_HOME}/ALPS}"
 
 # FreeSurfer: respect an existing install and source its setup if available.
 if [ -n "${FREESURFER_HOME:-}" ] && [ -f "${FREESURFER_HOME}/SetUpFreeSurfer.sh" ]; then
