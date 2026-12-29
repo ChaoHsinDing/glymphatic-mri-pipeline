@@ -136,26 +136,43 @@ Tissue tensor imaging was performed using QIT's `VolumeBiTensorFit` command (Cab
 
 ### 4.4 ALPS Index (Diffusion Along Perivascular Spaces)
 
-The ALPS index (Taoka et al., 2017) was calculated to assess diffusivity along perivascular spaces in the projection and association fiber regions at the level of the lateral ventricles.
+The ALPS index (Taoka et al., 2017) was calculated to assess diffusivity along perivascular spaces in the projection and association fiber regions at the level of the lateral ventricles. ALPS implementation based on in-house code by HeatherHsu (v1.0, 2021).
+
+**Requirements:**
+- A shell between b = 700 and 1600 s/mm². Outside 800 to 1200 s/mm² a warning is given, because the index depends on the b-value; values from different b-values should not be compared. Note that iDIO fits the tensor only to shells up to b = 1500 s/mm².
+- The JHU atlas of the local FSL installation (`$FSLDIR/data/atlases/JHU`)
 
 **Processing steps:**
 
-1. **DTI Tensor Preparation**: The FSL-format diffusion tensor was converted to ANTs-compatible format using `ImageMath` with tensor component extraction and recombination.
+1. **DTI Tensor Preparation**: The FSL-format diffusion tensor was converted to an ANTs tensor image using `ImageMath` (`ComponentTo3DTensor`).
 
-2. **Registration to Standard Space**: The FA map was registered to the ICBM-FA-2mm template using ANTs' `antsRegistrationSyNQuick.sh` with SyN diffeomorphic registration. The resulting transformations were applied to both the FA map and the full diffusion tensor.
+2. **Registration to Standard Space**: The FA map was registered to FSL's JHU-ICBM-FA-2mm template using ANTs' `antsRegistrationSyNQuick.sh` (rigid, affine and SyN). The resulting transformations were applied to both the FA map and the full diffusion tensor with `antsApplyTransforms`.
 
-3. **ROI Analysis**: Diffusivity components were extracted from projection fiber (superior longitudinal fasciculus) and association fiber (corticospinal tract) ROIs based on the JHU white matter atlas.
+3. **ROI Definition**: Four ROIs were taken from the JHU ICBM-DTI-81 white matter labels (`JHU-ICBM-labels-2mm`), restricted to five axial slices:
 
-4. **ALPS Calculation**: The ALPS index was computed as:
+   | ROI | Tracts | JHU labels | MNI z (slice centers) | Voxels (2 mm) |
+   |-----|--------|------------|-----------------------|---------------|
+   | Left projection | Superior + posterior corona radiata | 26, 28 | 24 to 32 mm | 675 |
+   | Left association | Superior longitudinal fasciculus | 42 | 24 to 32 mm | 451 |
+   | Right projection | Superior + posterior corona radiata | 25, 27 | 24 to 32 mm | 662 |
+   | Right association | Superior longitudinal fasciculus | 41 | 24 to 32 mm | 448 |
 
-   ALPS = mean(Dxx_proj, Dxx_assoc) / mean(Dzz_proj, Dzz_assoc)
+4. **FA Masking**: Only voxels with FA > 0.2 in template space were included, to restrict the analysis to white matter.
 
-   where Dxx and Dzz represent diffusivity components along the x (left-right) and z (inferior-superior) axes respectively.
+5. **ALPS Calculation**: For each hemisphere, the ALPS index was computed as:
 
-5. **FA Masking**: Only voxels with FA > 0.2 were included in the calculation to ensure analysis was restricted to white matter regions.
+   ALPS = mean(Dxx_proj, Dxx_assoc) / mean(Dyy_proj, Dzz_assoc)
+
+   where Dxx, Dyy and Dzz are the diffusivities along the x (left-right), y (anterior-posterior) and z (inferior-superior) axes, and each mean is taken over the pooled voxels of both ROIs.
+
+**Difference from Taoka et al. (2017):** The original method uses small ROIs placed on the projection and association fibers next to the lateral ventricle body. Here the ROIs are fixed, atlas-based and much larger: they cover whole tract sections over 10 mm in z and both hemispheres. They need no manual placement, but they also include voxels where the perivascular spaces do not run along x. In addition, voxels are pooled, so the larger projection ROI has more weight than the association ROI. Absolute values are therefore not interchangeable with those from small ROIs.
+
+**Limitation (ANTs version):** `antsApplyTransforms` rotates tensors into the template axes only since ANTs 2.6.1, and version 2.6.1 itself writes empty tensor images. Use ANTs 2.6.2 or later. With older versions the tensors are moved but not rotated, so that x, y and z are the axes of the native image. This changes the index. Use one ANTs version for the whole study, and report it.
 
 **Output:**
-- ALPS_index.csv containing bilateral ALPS values
+- `ALPS_index.csv`: one row with ALPS_L, ALPS_R, ALPS_mean, the FA threshold, and for each ROI the number of voxels used and the mean Dxx, Dyy and Dzz (mm²/s)
+- `roi_*.nii.gz`: the four ROI masks in template space, for inspection
+- `template_fa.nii.gz` and `template_tensor.nii.gz`: FA and tensor in template space
 
 ## 5. Quality Control
 
@@ -168,9 +185,9 @@ Quality control metrics were generated at multiple pipeline stages:
 
 | Software | Minimum Version | Purpose |
 |----------|-----------------|---------|
-| FSL | 6.0+ | Preprocessing (eddy, topup, dtifit, flirt, bet) |
+| FSL | 6.0+ | Preprocessing (eddy, topup, dtifit, flirt, bet), JHU atlas for ALPS |
 | MRtrix3 | 3.0+ | Denoising, Gibbs removal, 5TT segmentation |
-| ANTs | 2.0+ | Bias correction, brain extraction, registration |
+| ANTs | 2.0+ (2.6.2+ for ALPS) | Bias correction, brain extraction, registration |
 | FreeSurfer | 7.0+ | Cortical reconstruction, segmentation |
 | DIPY | 1.5+ | FWE, ANLM denoising |
 | QIT | latest | Frangi filter, TTI |

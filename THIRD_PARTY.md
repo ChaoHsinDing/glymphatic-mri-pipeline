@@ -12,7 +12,7 @@ list documents what `glym setup` fetches and how to cite it.
 |---|---|---|
 | FSL | FSL license (free for non-commercial/academic use; not OSI) | flirt/eddy/topup/bet/fslmaths/dtifit |
 | FreeSurfer | FreeSurfer Software License (requires per-user `license.txt`) | recon-all |
-| ANTs | Apache-2.0 | N4BiasFieldCorrection, registration |
+| ANTs | Apache-2.0 | N4BiasFieldCorrection, registration, tensor resampling (ALPS) |
 | MRtrix3 | MPL-2.0 | mrconvert and diffusion tooling |
 | QIT (Quantitative Imaging Toolkit) | See QIT distribution terms | optional (TTI / Frangi) |
 | dcm2niix | BSD-2-Clause / public-domain components | DICOM → NIfTI |
@@ -47,7 +47,10 @@ list documents what `glym setup` fetches and how to cite it.
 These are the reference atlases/templates the pipeline can use. The download
 manifest (`glym/data/atlases/manifest.json`) is not yet populated, so for now
 supply any atlas you need manually — e.g. the arterial atlas for the regional
-stage via `analyze_dwi.regional.atlas_file`. Each retains its own license:
+stage via `analyze_dwi.regional.atlas_file`. The exception is the JHU-ICBM atlas:
+the ALPS stage reads it from your own FSL installation
+(`$FSLDIR/data/atlases/JHU`) and builds its ROI masks from it at run time.
+Each retains its own license:
 
 | Atlas / template | License | Citation |
 |---|---|---|

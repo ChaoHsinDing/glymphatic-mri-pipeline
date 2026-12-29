@@ -159,7 +159,7 @@ def normalize_subject_id(raw_id: str, prefix: str) -> str:
     Strips year suffixes (_2, _3) from G cohort IDs and spaces from C cohort IDs.
     Returns BIDS-compatible sub-XXX string.
     """
-    # Strip trailing _N year suffix (G013_2 → G013)
+    # Strip trailing _N year suffix (ID_2 → ID)
     clean = re.sub(r'_\d+$', '', raw_id)
     # Strip trailing annotations like ' noB1500'
     clean = clean.split()[0]
@@ -408,7 +408,7 @@ def process_subject_session(cohort_name, sub_id, ses_id, raw_subj_dir, bids_coho
                 row["DWI_Manufacturer"] = p.get("Manufacturer", "")
                 row["DWI_ProtocolName"] = p.get("ProtocolName", "")
     elif converted["dwi_pa_b1500"]:
-        # Only B1500 (like C0013 noB1500 → copy as-is)
+        # Only B1500 (no B3000 acquired → copy as-is)
         b1500_nii  = next(iter(sorted(converted["dwi_pa_b1500"].glob("*.nii.gz"))), None)
         b1500_bval = next(iter(sorted(converted["dwi_pa_b1500"].glob("*.bval"))), None)
         b1500_bvec = next(iter(sorted(converted["dwi_pa_b1500"].glob("*.bvec"))), None)

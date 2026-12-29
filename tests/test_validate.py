@@ -1,6 +1,7 @@
 """Retrofit tests for glym.validate shell clustering and capability flags."""
 
 import numpy as np
+import pytest
 
 from glym.validate import (
     BVALUE_CLUSTER_THRESHOLD,
@@ -59,12 +60,34 @@ class TestCapabilityFlags:
         assert caps.can_run_alps is True
         assert any("FWE, TTI require" in w for w in caps.warnings)
 
-    def test_single_shell_b1500_disables_alps(self, make_bids_subject):
-        subj = make_bids_subject(bvals=[0, 0, 1500, 1500, 1500, 1500, 1500, 1500])
-        caps = validate_subject(subj)
+    @pytest.mark.parametrize("bvalue, enabled, warned", [
+        (690, False, False),
+        (700, True, True),
+        (790, True, True),
+        (800, True, False),
+        (1200, True, False),
+        (1210, True, True),
+        (1500, True, True),
+        (1600, True, True),
+        (1610, False, False),
+        (3000, False, False),
+    ])
+    def test_alps_shell_range(self, make_bids_subject, bvalue, enabled, warned):
+        caps = validate_subject(make_bids_subject(bvals=[0] + [bvalue] * 6))
         assert caps.can_run_dti is True
-        assert caps.can_run_alps is False
-        assert any("No b~1000 shell" in w for w in caps.warnings)
+        assert caps.can_run_alps is enabled
+        assert any("outside the usual" in w for w in caps.warnings) is warned
+        assert any("found for ALPS" in w for w in caps.warnings) is not enabled
+
+    def test_b1500_b3000_data_enables_alps_with_warning(self, make_bids_subject):
+        caps = validate_subject(make_bids_subject(bvals=[0] + [1500] * 6 + [3000] * 6))
+        assert caps.can_run_alps is True
+        assert any("outside the usual" in w for w in caps.warnings)
+
+    def test_usual_shell_silences_alps_warning(self, make_bids_subject):
+        caps = validate_subject(make_bids_subject(bvals=[0] + [1000] * 6 + [1500] * 6))
+        assert caps.can_run_alps is True
+        assert not any("outside the usual" in w for w in caps.warnings)
 
     def test_too_few_directions_disables_dti_and_alps(self, make_bids_subject):
         subj = make_bids_subject(bvals=[0, 1000, 1000, 1000, 1000])  # 4 directions

@@ -1,12 +1,12 @@
 """DWI-based analysis module - FWE, TTI, ALPS."""
 
-import os
 from pathlib import Path
 from typing import Optional, List
 
 import numpy as np
 import nibabel as nib
 
+from .alps import run_alps
 from .config import GlymConfig
 from .utils.logging import get_logger
 from .utils.subprocess import run_command
@@ -206,72 +206,6 @@ def run_tti(
     }
 
 
-def run_alps(
-    fa_file: Path,
-    output_dir: Path,
-    idio_home: Optional[Path] = None
-) -> dict:
-    """Run ALPS (Along Perivascular Spaces) analysis.
-
-    Args:
-        fa_file: Path to FA map.
-        output_dir: Output directory for ALPS results.
-        idio_home: Path to iDIO installation (for ALPS script).
-
-    Returns:
-        Dict with ALPS results.
-    """
-    logger = get_logger()
-
-    logger.info("  Running ALPS analysis")
-
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    # Find tensor file (should be alongside FA)
-    fa_dir = fa_file.parent
-    tensor_candidates = list(fa_dir.glob("*tensor*.nii.gz"))
-
-    if not tensor_candidates:
-        # Try to find in iDIO output
-        tensor_candidates = list(fa_dir.parent.glob("**/Process_tensor.nii.gz"))
-
-    if not tensor_candidates:
-        logger.warning("    Tensor file not found, skipping ALPS")
-        return {"error": "Tensor file not found"}
-
-    tensor_file = tensor_candidates[0]
-
-    # Find ALPS script (no hardcoded install paths)
-    if idio_home is None:
-        env_home = os.environ.get("iDIO_HOME")
-        if env_home:
-            idio_home = Path(env_home)
-        else:
-            logger.warning("    iDIO_HOME not set; cannot locate ALPS script")
-            return {
-                "error": "iDIO_HOME not set (pass tool_paths.idio_home or export iDIO_HOME)"
-            }
-
-    alps_script = idio_home / "ALPS" / "11_regFA_CalALPS.sh"
-
-    if not alps_script.exists():
-        logger.warning(f"    ALPS script not found: {alps_script}")
-        return {"error": f"ALPS script not found: {alps_script}"}
-
-    # Run ALPS script, exporting EA_HOME (the iDIO ALPS dir) into the subprocess env
-    ea_home = idio_home / "ALPS"
-    cmd = f"bash {alps_script} -o {output_dir} -i {fa_file} -t {tensor_file}"
-    run_command(cmd, env={"EA_HOME": str(ea_home)})
-
-    # Find output file
-    alps_output = output_dir / "ALPS_index.csv"
-    if alps_output.exists():
-        logger.info(f"    Saved: ALPS_index.csv")
-        return {"alps_file": str(alps_output)}
-
-    return {"output_dir": str(output_dir)}
-
-
 def analyze_subject(
     subject_path: Path,
     threads: int,
@@ -437,22 +371,14 @@ def analyze_subject(
             if fa_file.exists():
                 try:
                     alps_dir = subject_dir / "alps"
-                    idio_home = None
-                    if config.tool_paths.idio_home:
-                        idio_home = Path(config.tool_paths.idio_home)
-                    alps_outputs = run_alps(fa_file, alps_dir, idio_home)
-
-                    if "error" in alps_outputs:
-                        result.analyses["alps"] = AnalysisResult(
-                            status="failed",
-                            reason=alps_outputs["error"],
-                        )
-                    else:
-                        result.analyses["alps"] = AnalysisResult(
-                            status="completed",
-                            outputs=list(alps_outputs.values()),
-                        )
+                    alps_outputs = run_alps(fa_file, alps_dir, threads=threads)
+                    result.analyses["alps"] = AnalysisResult(
+                        status="completed",
+                        outputs=list(alps_outputs.values()),
+                    )
                 except Exception as e:
+                    logger.error(f"    ALPS failed: {e}")
+                    result.status = "partial"
                     result.analyses["alps"] = AnalysisResult(
                         status="failed",
                         reason=str(e),

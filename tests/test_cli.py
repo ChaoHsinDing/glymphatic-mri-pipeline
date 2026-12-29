@@ -140,6 +140,31 @@ def test_run_skip_preflight_bypasses_doctor(monkeypatch, tmp_path):
     assert "must not run" not in result.output
 
 
+def test_run_reports_subject_with_failed_alps_as_partial(monkeypatch, tmp_path):
+    import glym.analyze_dwi as analyze_dwi_mod
+    import glym.analyze_t1 as analyze_t1_mod
+    from glym.report import PipelineReport
+    from glym.validate import AnalysisResult, SubjectResult
+
+    def report(result):
+        out = PipelineReport()
+        out.add_result(result)
+        return out
+
+    cfg = _write_config(tmp_path)
+    failed = {"alps": AnalysisResult("failed", "Tensor file not found")}
+    monkeypatch.setattr(preprocess_mod, "run_preprocess",
+                        lambda config: report(SubjectResult("sub-01", "completed")))
+    monkeypatch.setattr(analyze_t1_mod, "run_analyze_t1", lambda config: None)
+    monkeypatch.setattr(analyze_dwi_mod, "run_analyze_dwi",
+                        lambda config: report(SubjectResult("sub-01", "partial", analyses=failed)))
+    result = CliRunner().invoke(main, ["run", "-c", str(cfg), "--skip-convert", "--skip-preflight"])
+    assert result.exit_code == 0, result.output
+    assert "ALPS failed: Tensor file not found" in result.output
+    saved = json.loads(next((tmp_path / "bids").rglob("glym_report_*.json")).read_text())
+    assert saved["subjects"]["sub-01"]["status"] == "partial"
+
+
 def test_run_preflight_pass_runs_validate(monkeypatch, tmp_path):
     cfg = _write_config(tmp_path)
     validated = {}

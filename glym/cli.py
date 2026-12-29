@@ -343,6 +343,9 @@ def run(config_path: str, skip_convert: bool, skip_preflight: bool):
                     # Merge analyses
                     final_report.results[subject_id].analyses.update(result.analyses)
                     final_report.results[subject_id].warnings.extend(result.warnings)
+                    if (result.status == "partial"
+                            and final_report.results[subject_id].status == "completed"):
+                        final_report.results[subject_id].status = "partial"
                 else:
                     final_report.add_result(result)
         else:
